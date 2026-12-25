@@ -11,6 +11,8 @@ export type Device = { id: string; name: string };
 type Bus = { input: AudioNode; close(): void };
 type Sinkable = { setSinkId?: (id: string) => Promise<void> };
 
+import { native } from "../native.ts";
+
 const STORE = "openprod-output";
 const MOST = 32; // channels a browser can open at once
 
@@ -20,6 +22,9 @@ export class Outputs {
   onError: ((message: string) => void) | null = null;
   private ctx: AudioContext;
   private merger: ChannelMergerNode | null = null;
+  private nativeSink: AudioNode | null = null;
+  private nativeOut: ((on: boolean) => void) | null = null;
+  private nativeWired = false;
   private buses = new Map<Target, Bus>();
   private feeds = new Map<string, { from: AudioNode; to: Target }>();
   private wired: [AudioNode, AudioNode][] = [];
@@ -32,7 +37,24 @@ export class Outputs {
     master.disconnect(ctx.destination);
     this.feed("main", master, "ch:0");
     navigator.mediaDevices?.addEventListener?.("devicechange", () => void this.refresh());
+    let lastCh = native.channels;
+    let lastActive = native.active4Ch;
+    native.onState(() => {
+      if (native.channels !== lastCh || native.active4Ch !== lastActive) {
+        lastCh = native.channels;
+        lastActive = native.active4Ch;
+        this.changed();
+      }
+    });
   }
+
+  setNativeSink(node: AudioNode, setActive: (on: boolean) => void) {
+    this.nativeSink = node;
+    this.nativeOut = setActive;
+    this.wire();
+  }
+
+  get nativeActive() { return !!this.nativeSink && native.active4Ch; }
 
   on(f: () => void) { this.listeners.add(f); return () => { this.listeners.delete(f); }; }
   private changed() { this.wire(); for (const f of this.listeners) f(); }
@@ -41,8 +63,8 @@ export class Outputs {
   get canPickMain() { return "setSinkId" in this.ctx; }
   get canPickOther() { return "setSinkId" in HTMLMediaElement.prototype; }
   // Browsers hide device names, and all but one device, until the page may use audio devices.
-  get named() { return this.devices.length > 0; }
-  get channels() { return Math.min(MOST, this.ctx.destination.maxChannelCount); }
+  get named() { return this.nativeActive || this.devices.length > 0; }
+  get channels() { return this.nativeActive ? Math.min(MOST, native.channels) : Math.min(MOST, this.ctx.destination.maxChannelCount); }
 
   async refresh() {
     const all = await navigator.mediaDevices?.enumerateDevices().catch(() => []) ?? [];
@@ -135,18 +157,22 @@ export class Outputs {
   private wire() {
     for (const [a, b] of this.wired) try { a.disconnect(b); } catch { /* already gone */ }
     this.wired = [];
+    const useNative = this.nativeActive;
     const used = [...this.feeds.values()].filter((f) => this.available(f.to));
     const targets = new Set([...used.map((f) => f.to), ...this.tests]);
-    // Open the extra channels only when something uses them.
-    const width = [...targets].some((t) => t.startsWith("ch:") && t !== "ch:0") ? this.channels : 2;
-    if (this.merger?.numberOfInputs !== width) {
+    // Open the extra channels only when something uses them (always 4ch when the native USB bridge is active).
+    const width = useNative ? Math.max(4, this.channels) : [...targets].some((t) => t.startsWith("ch:") && t !== "ch:0") ? this.channels : 2;
+    if (this.merger?.numberOfInputs !== width || this.nativeWired !== useNative) {
       this.narrow();
       const out = this.ctx.destination;
-      if (width > 2) out.channelCount = width;
+      if (!useNative && width > 2) out.channelCount = width;
       // Channel 3 is a jack on the mixer, not a rear speaker: never blend channels together.
-      out.channelInterpretation = width > 2 ? "discrete" : "speakers";
+      if (!useNative) out.channelInterpretation = width > 2 ? "discrete" : "speakers";
       this.merger = this.ctx.createChannelMerger(width);
-      this.merger.connect(out);
+      this.nativeWired = useNative;
+      if (useNative && this.nativeSink) this.merger.connect(this.nativeSink);
+      else this.merger.connect(out);
+      this.nativeOut?.(useNative);
     }
     this.close([...this.buses.keys()].filter((t) => !targets.has(t)));
     for (const f of used) {

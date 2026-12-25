@@ -1,8 +1,12 @@
 // Web MIDI: note input, controller mapping with MIDI learn, button lights, clock in and out, and note output.
 import { Controls } from "../core/controls.ts";
 import { MidiMap, read, type Binding } from "./midi-map.ts";
+import { native } from "../native.ts";
 
 const STORE = "openprod-midi-map";
+
+type PortLike = { id: string; name: string | null };
+type OutputLike = PortLike & { send(data: number[] | Uint8Array, timestamp?: number): void };
 
 function stored(): Binding[] {
   try {
@@ -17,6 +21,7 @@ export class Midi {
   map = new MidiMap(stored(), Controls);
   onNote: ((pitch: number, vel: number, on: boolean) => void) | null = null;
   onCC: ((cc: number, value: number) => void) | null = null;
+  onRawMessage: ((input: string, data: Uint8Array, at: number) => boolean) | null = null;
   onClock: ((bpm: number) => void) | null = null;
   onTransport: ((msg: "start" | "stop" | "continue") => void) | null = null;
   onChange: (() => void) | null = null;
@@ -26,6 +31,9 @@ export class Midi {
   private ticks: number[] = [];
   private lit = new Map<string, boolean>(); // what each controller light was last told
   private sent: { key: string; at: number }[] = [];
+  private nativeInputs: PortLike[] = [];
+  private nativeOutputs: OutputLike[] = [];
+  private nativeWired = false;
 
   constructor() {
     this.map.onSave = () => {
@@ -35,7 +43,38 @@ export class Midi {
     };
   }
 
+  private syncNativePorts() {
+    const s = native.getStatus();
+    if (!s) return;
+    this.nativeInputs = (s.midiInputs ?? []).map((name) => ({ id: `native-in:${name}`, name }));
+    this.nativeOutputs = (s.midiOutputs ?? []).map((name) => ({
+      id: `native-out:${name}`,
+      name,
+      send: (data: number[] | Uint8Array) => native.sendMidi(name, data),
+    }));
+  }
+
   async init() {
+    if (native.available) {
+      if (!this.nativeWired) {
+        this.nativeWired = true;
+        native.onMidi((port, bytes, at) => this.handleBytes(port, bytes, at));
+        let lastMidiKey = "";
+        native.onState((s) => {
+          const key = JSON.stringify([s.midiInputs ?? [], s.midiOutputs ?? []]);
+          if (key === lastMidiKey) return;
+          lastMidiKey = key;
+          this.syncNativePorts();
+          this.lit.clear();
+          this.onChange?.();
+        });
+      }
+      this.syncNativePorts();
+      this.error = "";
+      this.lit.clear();
+      this.onChange?.();
+      return true;
+    }
     if (!navigator.requestMIDIAccess) { this.error = "This browser has no Web MIDI. Chrome, Edge, Opera, Firefox and Android work."; return false; }
     try {
       this.access = await navigator.requestMIDIAccess({ sysex: false });
@@ -45,7 +84,7 @@ export class Midi {
     }
     this.error = "";
     const wire = () => {
-      for (const input of this.inputs) input.onmidimessage = (e) => this.message(input, e);
+      for (const input of this.inputs) if ("onmidimessage" in input) (input as MIDIInput).onmidimessage = (e) => this.message(input as MIDIInput, e);
       this.lit.clear();
       this.onChange?.();
     };
@@ -54,17 +93,29 @@ export class Midi {
     return true;
   }
 
-  get inputs() { return this.access ? [...this.access.inputs.values()] : []; }
-  get outputs() { return this.access ? [...this.access.outputs.values()] : []; }
+  get inputs(): PortLike[] { return this.access ? [...this.access.inputs.values()] : this.nativeInputs; }
+  get outputs(): OutputLike[] { return this.access ? [...this.access.outputs.values()] : this.nativeOutputs; }
+
+  sendRaw(portName: string, data: number[] | Uint8Array) {
+    const out = this.outputs.find((o) => o.name === portName || o.id === portName);
+    out?.send(data);
+  }
 
   private message(input: MIDIInput, e: MIDIMessageEvent) {
     const d = e.data;
     if (!d?.length) return;
-    if (d[0] === 0xf8) return this.clockTick(e.timeStamp);
+    this.handleBytes(input.name ?? input.id, d, e.timeStamp);
+  }
+
+  private handleBytes(name: string, d: Uint8Array, at: number) {
+    if (!d?.length) return;
+    if (d[0] === 0xf8) return this.clockTick(at);
     // DJ mixers have their own start and stop buttons. They only run the studio when it follows the clock.
     if (d[0] >= 0xf0) { if (this.clockIn) this.onTransport?.(d[0] === 0xfa ? "start" : d[0] === 0xfb ? "continue" : "stop"); return; }
-    const name = input.name ?? input.id, m = read(name, d, e.timeStamp);
-    if (!m || this.echo(`${name}/${d.join()}`, e.timeStamp) || this.map.handle(m)) return;
+    if (this.echo(`${name}/${d.join()}`, at)) return;
+    if (this.onRawMessage?.(name, d, at)) return;
+    const m = read(name, d, at);
+    if (!m || this.map.handle(m)) return;
     if (m.type === 0x90) this.onNote?.(m.data1, m.value / 127, m.value > 0);
     else if (m.type === 0xb0) this.onCC?.(m.data1, m.value / 127);
   }

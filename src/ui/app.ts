@@ -14,6 +14,7 @@ import { PluginHost } from "../core/plugins.ts";
 import { attachPlugins, keepPlugins, prunePlugins, trusted } from "./plugins.ts";
 import { apply, type Op } from "../core/together.ts";
 import { keepVersion } from "../io/history.ts";
+import { native } from "../native.ts";
 
 export type View = "session" | "arrange" | "code" | "dj" | "master" | "mix" | "sound";
 
@@ -70,10 +71,42 @@ class App {
   }
 
   async boot() {
-    this.ctx = new AudioContext({ latencyHint: "interactive" });
-    await Promise.all(["./deck-processor.js", "./fx-processor.js", "./recorder-processor.js"].map((m) => this.ctx.audioWorklet.addModule(m)));
+    const sr = native.available ? native.sampleRate : undefined;
+    this.ctx = new AudioContext(sr ? { latencyHint: "interactive", sampleRate: sr } : { latencyHint: "interactive" });
+    const modules = ["./deck-processor.js", "./fx-processor.js", "./recorder-processor.js"];
+    if (native.available) modules.push("./native-out-processor.js");
+    await Promise.all(modules.map((m) => this.ctx.audioWorklet.addModule(m)));
     this.engine = new Engine(this.ctx);
     this.out = new Outputs(this.ctx, this.engine.master.out);
+    if (native.available) {
+      const sink = new AudioWorkletNode(this.ctx, "native-out-processor", {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+        channelCount: 4,
+        channelCountMode: "explicit",
+        channelInterpretation: "discrete",
+      });
+      const mute = this.ctx.createGain();
+      mute.gain.value = 0;
+      sink.connect(mute).connect(this.ctx.destination);
+      sink.port.onmessage = (e) => {
+        const d = e.data as { buffer?: ArrayBuffer; frames?: number } | undefined;
+        if (!d?.buffer || !d.frames) return;
+        native.pushAudio(d.buffer, d.frames);
+      };
+      this.out.setNativeSink(sink, (on) => {
+        sink.port.postMessage({ type: "active", on });
+        native.setActive(on);
+      });
+      native.onState(() => {
+        const st = native.getStatus();
+        if (st && st.chunkFrames >= 128) sink.port.postMessage({ type: "chunk", frames: st.chunkFrames });
+      });
+      const st = native.getStatus();
+      if (st && st.chunkFrames >= 128) sink.port.postMessage({ type: "chunk", frames: st.chunkFrames });
+      void this.midi.init();
+    }
     await this.out.refresh();
     this.engine.clipBuffer = (part, base, time, key) => this.clips.get(part, base, time, key);
     // A stretched or tuned clip that finishes while the song plays drops in at the next moment.

@@ -4,6 +4,7 @@ import "./songs.css";
 import "./bench.css";
 import "./looks.css";
 import "./layout.css";
+import "./mobile-dj.css";
 import { beatProject, isBeat } from "./ui/beat.ts";
 import { choices, chooseMode, narrowBeat, simple, type Route } from "./ui/simple.ts";
 import { reducedMotion, syncRecords } from "./motion.ts";
@@ -33,7 +34,7 @@ import { joinFromLink } from "./ui/together.ts";
 function render() {
   const root = document.getElementById("app")!;
   // Keep the scroll position of panels that survive a re-render.
-  const keep = [...root.querySelectorAll<HTMLElement>(".scroll, .arr-scroll, .rail, .audio-side, .cz-body, .sheet, .mixer, .beat-page, .view-sound-wrap, .devices, .lib, .br-items, .lib-list")].map((e) => [e.className, e.scrollLeft, e.scrollTop] as const);
+  const keep = [...root.querySelectorAll<HTMLElement>("main, .view-dj, .scroll, .arr-scroll, .rail, .audio-side, .cz-body, .sheet, .mixer, .beat-page, .view-sound-wrap, .devices, .lib, .br-items, .lib-list")].map((e) => [e.tagName === "MAIN" ? "MAIN" : e.className, e.scrollLeft, e.scrollTop] as const);
   const active = document.activeElement as HTMLTextAreaElement | null;
   const focused = active?.matches("button.play:focus-visible, .transport button:focus-visible, .beat-page button, .mode-btn") ? active.dataset.control : null;
   const caret = active?.classList.contains("code-in") ? [active.selectionStart, active.selectionEnd] : null;
@@ -48,7 +49,7 @@ function render() {
     if (ta) { ta.focus(); ta.setSelectionRange(caret[0], caret[1]); }
   }
   for (const [cls, l, t] of keep) {
-    const e = root.querySelector<HTMLElement>(`[class="${cls}"]`);
+    const e = cls === "MAIN" ? root.querySelector<HTMLElement>("main") : root.querySelector<HTMLElement>(`[class="${cls}"]`);
     if (e) { e.scrollLeft = l; e.scrollTop = t; }
   }
 }

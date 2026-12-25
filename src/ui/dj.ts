@@ -8,6 +8,7 @@ import { button, download, fader, fit, h, icon, knob, live, paint, peakDb, pickF
 import { ask } from "./menu.ts";
 import { meter } from "./mixer.ts";
 import { DECKS, DECK_FX, Deck, crossfade, type DeckEq } from "../dj/deck.ts";
+import { KaossController } from "../dj/kaoss.ts";
 import { djOut } from "./djOutputs.ts";
 import { pathKey, matchCollection, fromRekordboxXml, library, toM3u, toRekordboxXml, toTraktorNml, type DjTrack, type Playlist } from "../dj/library.ts";
 import { relPath, AUDIO_EXT, canPickFolder, pickFolder, readFolder, scanFiles, usbFiles, writeTo, zipOf } from "../dj/usb.ts";
@@ -61,6 +62,24 @@ async function setup() {
   djOut.setup();
   registerControls();
   useDecks(localStorage.getItem("openprod-decks") === "4" ? 4 : 2);
+  kaoss = new KaossController({
+    decks: () => dj.decks,
+    tracks: () => dj.tracks,
+    loadTrack: (t, i) => void loadToDeck(t, i),
+    togglePlay: (d) => playDeck(d),
+    toggleSync: (d) => toggleSync(d),
+    setMaster: (i) => setMaster(i),
+    toggleCue: (d) => { if (toggleCue(d)) toast("Headphones are not set up yet. Open the headphone setup under the crossfader."); },
+    setFilter: (i, v) => move(filterId(i), v),
+    refresh,
+    notify: (m) => toast(m),
+    send: (port, data) => app.midi.sendRaw(port, data),
+    outputs: () => app.midi.outputs,
+  });
+  app.midi.onRawMessage = (name, data) => kaoss?.handle(name, data) ?? false;
+  kaoss.syncOutputs();
+  const prevMidiChange = app.midi.onChange;
+  app.midi.onChange = () => { kaoss?.syncOutputs(); kaoss?.updateLeds(); prevMidiChange?.(); };
   setInterval(syncTick, 40);
   // For scripting from the console, like window.openprod.
   (window as unknown as { openprodDj: typeof dj }).openprodDj = dj;
@@ -164,8 +183,11 @@ function deckControls(d: Deck) {
   for (const [side, label] of SIDES) btn(`${g}.orientation_${side}`, `Crossfader ${label}`, () => { if (dj.decks.length > 2) setSide(d, side); });
 }
 
+let kaoss: KaossController | null = null;
+
 // What the lights on a controller should show.
 function lights() {
+  kaoss?.updateLeds();
   const on: Record<string, boolean> = {};
   dj.made.forEach((d, i) => {
     const g = `[Channel${i + 1}]`;

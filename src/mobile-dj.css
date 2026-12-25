@@ -1,0 +1,248 @@
+/* Compact responsive layout for modern smartphones in landscape (e.g. 21:9, ~760-980px x 360-500px). */
+
+html, body {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+main {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  :root {
+    --bar: 40px;
+    --d: 0.92;
+  }
+
+  /* Keep dialogs usable on short screens */
+  dialog, .song-dialog, .track-info, .sheet {
+    max-height: 92dvh !important;
+    max-width: min(94vw, 720px) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Slim single-row top bar with safe-area padding for camera punch-holes */
+  .top {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto !important;
+    grid-template-areas: "left mid right" !important;
+    gap: 6px !important;
+    padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)) !important;
+    height: var(--bar) !important;
+  }
+  .top .song-bar,
+  .top .brandgroup:has(.mode-btn) + .song-bar {
+    margin-left: 4px !important;
+    max-width: 120px;
+    overflow: hidden;
+  }
+  .top .song-bar .song-title { display: none !important; }
+  .top .brandgroup .mode-btn { min-height: 28px !important; padding: 0 7px !important; font-size: 11px !important; }
+  .top .brand .wordmark { width: 22px !important; }
+  .top .brand .wordmark svg:first-child { display: none !important; }
+  .top .brand .wordmark .brand-small { display: block !important; }
+  .tools-row, .lcd-sig, .lcd-key, .lcd-bpm span, .searchbtn span, .searchbtn kbd, .transport .slim { display: none !important; }
+  .transport { justify-content: center !important; gap: 3px !important; }
+  .transport .tbtn { min-width: 30px !important; min-height: 30px !important; padding: 0 6px !important; }
+  .transport .play { min-width: 36px !important; }
+  .lcdbox { height: 30px !important; margin: 0 2px !important; }
+  .lcdbox > * { padding: 0 6px !important; }
+  .lcd-pos { width: 66px !important; }
+  .lcd-bpm input.bpm { width: 46px !important; font-size: 12px !important; min-height: 24px !important; }
+  .top-right > .btn { min-height: 30px !important; padding: 0 6px !important; }
+  .status { display: none !important; }
+
+  /* Slim left icon-only rail so we don't burn vertical height at the bottom */
+  .body { flex-direction: row !important; }
+  .rail {
+    border: 0 !important;
+    border-right: 1px solid var(--line) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-left: env(safe-area-inset-left) !important;
+  }
+  .rail .views,
+  .rail .views.icons-only {
+    flex-direction: column !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    padding: 4px 2px !important;
+    gap: 2px !important;
+  }
+  .rail .tab {
+    flex: none !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    padding: 4px 0 !important;
+  }
+  .rail .tab span, .rail-group { display: none !important; }
+  .rail .tab .ic { width: 17px !important; height: 17px !important; }
+
+  /* Welcome screen fits completely in one landscape viewport */
+  .intro.welcome {
+    padding: 10px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)) !important;
+    gap: 8px !important;
+    justify-content: center !important;
+  }
+  .welcome .intro-stage,
+  .welcome .record-wrap { width: 64px !important; height: 64px !important; }
+  .welcome .intro-name { gap: 4px !important; }
+  .welcome .wordmark { width: 132px !important; }
+  .welcome h1 { font-size: 13px !important; margin: 0 !important; }
+  .choices { max-width: 100% !important; }
+  .choices h2 { font-size: 14px !important; margin: 0 0 8px !important; }
+  .entry-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .entry-grid button {
+    padding: 10px !important;
+    min-height: 0 !important;
+    gap: 4px !important;
+  }
+  .entry-grid .entry-record { grid-column: auto !important; }
+  .entry-grid .ic { width: 20px !important; height: 20px !important; margin-bottom: 2px !important; }
+  .entry-grid strong { font-size: 12px !important; }
+  .entry-grid span { font-size: 10px !important; line-height: 1.25 !important; }
+  .welcome .studio-entry { min-height: 32px !important; font-size: 12px !important; padding: 0 12px !important; }
+
+  /* Main DJ view: crisp side-by-side Deck A | Mixer | Deck B that fits ~844x390 / 915x412 */
+  .view-dj-wrap {
+    padding-right: env(safe-area-inset-right);
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .view-dj {
+    min-height: auto !important;
+    height: auto !important;
+  }
+  .dj-waves .wave-zoom {
+    height: 34px !important;
+  }
+  .dj-waves .zl {
+    width: 18px !important;
+    font-size: 10px !important;
+  }
+
+  .decks {
+    grid-template-columns: minmax(0, 1fr) 170px minmax(0, 1fr) !important;
+    align-items: stretch;
+  }
+  .deck {
+    padding: 4px 6px !important;
+    gap: 4px !important;
+  }
+  .deck-head { gap: 5px !important; }
+  .deck-letter { width: 22px !important; height: 22px !important; font-size: 12px !important; }
+  .deck-title strong { font-size: 11px !important; }
+  .deck-title span { font-size: 9.5px !important; }
+  .lcd-bpm { font-size: 14px !important; }
+  .deck-bpm .key { font-size: 9.5px !important; }
+  .deck-time { line-height: 1 !important; }
+  .lcd-big { font-size: 11px !important; }
+  .wave-over { height: 20px !important; }
+
+  .deck-body {
+    grid-template-columns: minmax(0, 1fr) 114px 32px !important;
+    gap: 4px !important;
+    align-items: center !important;
+  }
+  .deck.flip .deck-body {
+    grid-template-columns: 32px 114px minmax(0, 1fr) !important;
+  }
+  .deck.flip .deck-side { order: initial !important; }
+  .deck-body .pitch { display: flex !important; gap: 2px !important; }
+  .deck-body .pitch > span.dim { display: none !important; }
+  .deck-body .pitch select { font-size: 9px !important; padding: 0 2px !important; min-height: 18px !important; max-width: 34px; }
+  .deck-body .pitch .lcd.sm { font-size: 8.5px !important; }
+  .pitch .fader.v { height: 76px !important; }
+
+  .deck-side { gap: 3px !important; }
+  .dsec .glabel { font-size: 9px !important; margin-bottom: 1px !important; }
+  .cue-del { min-height: 18px !important; padding: 0 3px !important; font-size: 9px !important; }
+  .hotcues { gap: 2px !important; }
+  .cuepad { min-height: 24px !important; padding: 1px 2px !important; font-size: 9.5px !important; }
+  .cuepad small { display: none !important; }
+  .loops { gap: 2px !important; margin-bottom: 2px !important; }
+  .loops .btn { min-height: 22px !important; min-width: 0 !important; padding: 0 2px !important; font-size: 9.5px !important; }
+  .dsec.row .btn { min-height: 22px !important; padding: 0 4px !important; font-size: 9.5px !important; }
+
+  .deck-center { gap: 4px !important; }
+  .jog { max-width: 72px !important; width: 72px !important; height: 72px !important; }
+  .deck-buttons { gap: 3px !important; }
+  .big-btn { min-height: 30px !important; min-width: 0 !important; padding: 0 2px !important; font-size: 10px !important; }
+  .deck-buttons.sm { margin-top: 0 !important; gap: 2px !important; }
+  .deck-buttons.sm .btn { min-height: 20px !important; min-width: 0 !important; padding: 0 2px !important; font-size: 9px !important; }
+
+  .fxunit {
+    padding-top: 4px !important;
+    margin-top: 2px !important;
+    gap: 3px !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+  }
+  .fxunit .glabel { display: none !important; }
+  .fxunit .btn { min-height: 22px !important; padding: 0 4px !important; font-size: 9.5px !important; flex: none; }
+  .fxunit .knob { width: 32px !important; }
+  .fxunit .knob svg { width: 24px !important; height: 24px !important; }
+  .fxunit .knob .k-val { top: 6px !important; font-size: 7px !important; }
+  .fxunit .fx-beats { display: none !important; }
+
+  /* Compact center mixer */
+  .djmixer {
+    padding: 4px 4px !important;
+    gap: 4px !important;
+    width: 170px !important;
+  }
+  .djchs { gap: 4px !important; justify-content: center !important; width: 100% !important; }
+  .djch { gap: 1px !important; }
+  .djch .knob { width: 32px !important; }
+  .djch .knob svg, .phones .knob svg { width: 24px !important; height: 24px !important; }
+  .djch .knob .k-val, .phones .knob .k-val { top: 6px !important; font-size: 7px !important; }
+  .djch .k-lab { font-size: 8.5px !important; }
+  .djch .k-val { font-size: 8px !important; }
+  .djch .fader.v, .djch .meter { height: 54px !important; }
+  .djmaster .meter { height: 84px !important; width: 10px !important; }
+  .xf { gap: 4px !important; font-size: 10px !important; }
+  .djmixer .row.center { gap: 3px !important; flex-wrap: wrap !important; justify-content: center !important; }
+  .djmixer .btn, .djmixer select { min-height: 22px !important; font-size: 9.5px !important; padding: 0 5px !important; }
+  .phones { gap: 8px !important; }
+  .phones .knob { width: 32px !important; }
+  .phones-setup { white-space: nowrap; }
+  .automix, .recrow { gap: 2px !important; }
+
+  /* Scrollable Library and Sampler below decks */
+  .dj-bottom {
+    grid-template-columns: 1fr !important;
+    min-height: 260px !important;
+    flex: none !important;
+  }
+  .lib {
+    grid-template-columns: 132px 1fr !important;
+    min-height: 220px !important;
+  }
+  .lib-side {
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    padding: 3px !important;
+  }
+  .lib-side label { display: none !important; }
+  .lib-side .btn, .lib-side .br-cat { min-height: 26px !important; font-size: 10px !important; padding: 0 5px !important; }
+  .lib-main .br-search { width: 160px !important; min-height: 28px !important; }
+  .libtable td { height: 34px !important; font-size: 11px !important; }
+  .padgrid { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; }
+  .djpad { min-height: 44px !important; font-size: 10px !important; }
+}
+
+/* Even narrower 21:9 phones (<= 740px CSS width in landscape): tuck pitch fader to avoid horizontal squeeze */
+@media (max-width: 740px) and (max-height: 540px) and (orientation: landscape) {
+  .decks { grid-template-columns: minmax(0, 1fr) 152px minmax(0, 1fr) !important; }
+  .djmixer { width: 152px !important; }
+  .deck-body, .deck.flip .deck-body { grid-template-columns: minmax(0, 1fr) 104px !important; }
+  .deck-body .pitch { display: none !important; }
+  .jog { max-width: 64px !important; width: 64px !important; height: 64px !important; }
+}

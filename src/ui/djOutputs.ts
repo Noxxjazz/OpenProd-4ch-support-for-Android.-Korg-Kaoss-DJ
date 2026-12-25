@@ -3,11 +3,13 @@ import type { Target } from "../io/output.ts";
 import { app } from "./app.ts";
 import { button, h, select, toast } from "./dom.ts";
 import { DECKS, type Deck } from "../dj/deck.ts";
+import { native } from "../native.ts";
 
 const STORE = "openprod-dj-out";
 const SPLIT = "split"; // main in the left ear, headphones in the right
 type Prefs = { mixer: boolean; phones: Target; decks: Target[]; studio: Target; mix: number; level: number };
-const prefs: Prefs = { mixer: false, phones: "off", decks: [], studio: "ch:0", mix: 0, level: 0.8 };
+const hasSavedPrefs = (() => { try { return !!localStorage.getItem(STORE); } catch { return false; } })();
+const prefs: Prefs = { mixer: false, phones: !hasSavedPrefs && native.active4Ch ? "ch:2" : "off", decks: [], studio: "ch:0", mix: 0, level: 0.8 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(STORE) ?? "{}")); } catch { /* start fresh */ }
 // One pair of channels per deck, in order, like the channels on a mixer.
 prefs.decks = DECKS.map((_, i) => prefs.decks[i] ?? `ch:${i * 2}`);
@@ -43,7 +45,11 @@ export const djOut = {
     late(this.cue).connect(cueSide).connect(phones);
     app.engine.master.out.connect(mainSide).connect(phones);
     level();
-    app.out.on(() => { this.route(); app.render(); });
+    if (!hasSavedPrefs && native.active4Ch) prefs.phones = "ch:2";
+    app.out.on(() => {
+      if (!hasSavedPrefs && native.active4Ch && prefs.phones === "off") prefs.phones = "ch:2";
+      this.route(); app.render();
+    });
     app.out.onError = (m) => toast(m, "error");
   },
 
@@ -111,18 +117,47 @@ export const djOut = {
           place("Headphones", prefs.phones, (v) => set({ phones: v }), [["off", "Off"], [SPLIT, "Splitter cable: main left, headphones right"]]),
           h("p", { class: "muted sm" }, "DJ controllers usually have the headphone jack on channels 3 and 4. Then press the headphone button on a deck to hear it before it goes to the speakers."),
         ]),
+        ...(native.available ? [nativeStatusPanel()] : []),
       ];
     };
     draw();
     const off = app.out.on(draw);
-    d.onclose = () => { off(); d.remove(); };
+    const offNative = native.onTelemetry(() => {
+      if (body.contains(document.activeElement) && document.activeElement?.tagName === "SELECT") return;
+      draw();
+    });
+    d.onclose = () => { off(); offNative(); d.remove(); };
     document.body.append(d);
     d.showModal();
   },
 };
 
+function nativeStatusPanel(): HTMLElement {
+  const s = native.getStatus();
+  if (!s) return h("div", { class: "muted sm" }, "Native Android audio bridge ready.");
+  const chunkChoices: [string, string][] = [["128", "128 frames (2.7 ms)"], ["256", "256 frames (5.3 ms)"], ["512", "512 frames (10.7 ms)"], ["1024", "1024 frames (21.3 ms)"]];
+  return h("div", { class: "out-native", style: "margin-top:12px;padding-top:10px;border-top:1px solid var(--line2);display:grid;gap:6px;" },
+    h("div", { class: "sm" }, h("b", null, `Android USB Audio (${s.backend})`)),
+    h("div", { class: "muted sm" }, `${s.connected ? s.deviceName : "No 4ch USB audio device"} · ${s.channels} ch @ ${s.sampleRate} Hz`),
+    h("div", { class: "muted sm" }, `Stream: ${s.api} / ${s.sharingMode} / ${s.performanceMode} · burst ${s.framesPerBurst} · buf ${s.bufferSizeFrames} fr · latency ${s.latencyMs.toFixed(1)} ms · xRuns ${s.xRuns}`),
+    h("div", { class: "muted sm" }, `Ring buffer: ${s.ringFillFrames}/${s.ringCapacityFrames} fr · MIDI in: ${s.midiInputs.join(", ") || "none"}`),
+    s.lastError ? h("div", { class: "sm", style: "color:var(--bad,#e55);" }, s.lastError) : null,
+    h("label", { class: "out-row" }, h("span", null, "Bridge chunk"),
+      select(String(s.chunkFrames), chunkChoices, (v) => native.setConfig({ chunkFrames: Number(v) }))),
+    h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;" },
+      button("Native beep Ch 1-2 (Master)", () => native.testTone(0), { class: "sm" }),
+      button("Native beep Ch 3-4 (Phones)", () => native.testTone(1), { class: "sm" }),
+      button(s.sharingMode === "Exclusive" ? "Use Shared mode" : "Try Exclusive mode", () => native.setConfig({ exclusive: s.sharingMode !== "Exclusive" }), { class: "sm" })),
+  );
+}
+
 // The main output device, and a way to make the browser show the devices.
 export function mainOutput(): HTMLElement {
+  if (native.available) {
+    const s = native.getStatus();
+    return h("div", { class: "out-row" }, h("span", null, "Main output"),
+      h("span", { class: "muted sm" }, s?.connected ? `${s.deviceName} (${s.channels} ch, ${s.sampleRate} Hz)` : "Waiting for 4ch USB interface..."));
+  }
   const out = app.out, fail = (e: unknown) => toast(e instanceof Error ? e.message : String(e), "error");
   const show = async () => { try { const id = await out.ask(); if (id && out.canPickMain) await out.setMain(id); } catch (e) { fail(e); } };
   const row = (...kids: Node[]) => h("div", { class: "out-row" }, h("span", null, "Main output"), ...kids);

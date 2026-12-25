@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Korg Inc. (VID 0x0944 / 2372), including Korg KAOSS DJ -->
+    <usb-device vendor-id="2372" />
+    <!-- Generic USB Audio Class (1) and MIDI Streaming devices -->
+    <usb-device class="1" />
+</resources>
