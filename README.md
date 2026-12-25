@@ -8,6 +8,8 @@
 <p align="center"><strong>Produce it. Mix it. Master it. Play it. Your way.</strong></p>
 <p align="center"><a href="https://torinvdb.github.io/OpenProd/">Open the studio</a> · <a href="https://torinvdb.github.io/OpenProd/docs/">Read the guide</a> · <a href="https://torinvdb.github.io/OpenProd/docs/media/openprod-trailer.mp4">Watch the trailer</a></p>
 
+> **Android 4-Channel + Korg KAOSS DJ Fork:** This fork adds an Android wrapper using native C++ [Oboe](https://github.com/google/oboe) for discrete 4-channel USB audio (Ch 1-2 Master, Ch 3-4 Headphones), Android `MidiManager` support, a built-in Korg KAOSS DJ mapping with LED feedback, and a 21:9 smartphone landscape layout. See **[ANDROID_KAOSS_DJ.md](ANDROID_KAOSS_DJ.md)** for full details and build instructions.
+
 [![OpenProd trailer: a tech house song written, recorded, arranged, mixed, mastered and played on the decks](docs/media/openprod-trailer.webp)](https://torinvdb.github.io/OpenProd/docs/media/openprod-trailer.mp4)
 
 <p align="center"><sub>Every screen is the real app, and the song was made in it. <a href="https://torinvdb.github.io/OpenProd/docs/media/openprod-trailer.mp4">Watch with sound</a> (1:28).</sub></p>
