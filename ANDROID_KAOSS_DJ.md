@@ -29,7 +29,7 @@ Verified with OboeTester on hardware:
 - `src/dj/kaoss.ts` (MIT, written cleanly from the controller's MIDI protocol) implements:
   - Korg init SysEx (`F0 42 40 00 01 28 00 1F 70 01 F7`) and LED feedback (knob LEDs, Play, Cue, Sync, PFL, Loop, Hot Cues 1-3)
   - Transport: Play, Cue (CDJ hold preview), Sync (`Shift + Sync` = Master), PFL
-  - Mixer: Channel faders, Pitch faders, Gain/Trim, 3-band EQ, Crossfader, Headphone mix & level
+  - Mixer: Channel faders, Pitch faders, Filter (mapped on the Gain knob, CC `0x1A`), 3-band EQ, Crossfader, Headphone mix & level
   - Performance: Hot Cues 1-3 (`Shift` to clear), Loop toggle/halve/double/in/out/reloop, Sampler pads 1-4
   - Jog wheel: touch/scratch mode, pitch bend when playing, seek when paused, nudge `-`/`+`, track seek strip
   - Kaoss FX touchpad: X/Y filter & wet/dry amount, FX toggle & FX select knob, `Shift` + touchpad filters

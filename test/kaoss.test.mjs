@@ -97,6 +97,12 @@ test("KaossController sends init SysEx and maps transport, mixer, browse/load, j
   k.handle("Korg KAOSS DJ", new Uint8Array([0xb7, 0x0c, 0]));
   assert.deepEqual(filters[0], [0, -1]);
 
+  // Gain knob (CC 0x1A) controls Filter on both Deck A and Deck B.
+  k.handle("Korg KAOSS DJ", new Uint8Array([0xb7, 0x1a, 0]));
+  k.handle("Korg KAOSS DJ", new Uint8Array([0xb8, 0x1a, 127]));
+  assert.deepEqual(filters[1], [0, -1]);
+  assert.deepEqual(filters[2], [1, 1]);
+
   // LED feedback reflects Deck A playing state.
   k.updateLeds();
   assert.ok(sent.some(([, m]) => m[0] === 0x97 && m[1] === 0x1b && m[2] === 0x7f));

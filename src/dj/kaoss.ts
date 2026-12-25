@@ -293,8 +293,8 @@ export class KaossController {
         case 0x19: // Pitch / tempo fader
           Controls.set(`${g}.rate`, d2 / 127);
           return true;
-        case 0x1a: // Gain / trim
-          Controls.set(`${g}.pregain`, d2 / 127);
+        case 0x1a: // Gain knob mapped to Filter (-1..1 LP/HP sweep, center = off)
+          this.host.setFilter(i, (d2 / 127) * 2 - 1);
           return true;
         case 0x1b: // EQ High
           Controls.set(`${eqG}.parameter3`, d2 / 127);
